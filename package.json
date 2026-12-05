@@ -1,0 +1,23 @@
+{
+  "name": "denken-study-log",
+  "version": "1.0.0",
+  "private": true,
+  "description": "電験の学習画像とMarkdownによる学習記録",
+  "scripts": {
+    "build": "node scripts/build.js",
+    "test": "node --test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sakurak02/denken-study-log.git"
+  },
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "homepage": "https://sakurak02.github.io/denken-study-log/",
+  "license": "ISC",
+  "dependencies": {
+    "markdown-it": "^15.0.0"
+  }
+}

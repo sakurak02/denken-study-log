@@ -1,0 +1,30 @@
+{
+  "電験学習記録｜1分野": {
+    "scope": "markdown",
+    "prefix": "denkenlog",
+    "body": [
+      "---",
+      "category: ${1:未分類}",
+      "---",
+      "",
+      "$0"
+    ],
+    "description": "カテゴリーは自由入力。全写真を同じカテゴリーに登録"
+  },
+  "電験学習記録｜複数分野": {
+    "scope": "markdown",
+    "prefix": "denkenlog",
+    "body": [
+      "---",
+      "categories:",
+      "  - category: ${1:未分類}",
+      "    images: [${2:1, 2}]",
+      "  - category: ${3:未分類}",
+      "    images: [${4:3}]",
+      "---",
+      "",
+      "$0"
+    ],
+    "description": "カテゴリーごとに写真の連番を指定"
+  }
+}

@@ -1,0 +1,11 @@
+node_modules/
+.DS_Store
+public/daily/
+public/index.html
+public/study-log.html
+public/robots.txt
+public/sitemap.xml
+private/
+drafts/
+.env
+.env.*
