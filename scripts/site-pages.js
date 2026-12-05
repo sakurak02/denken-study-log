@@ -1,7 +1,7 @@
 // Landing page stays separate from record generation. Future Denken-only shop
 // pages can be added here; no shop link or product data is published today.
 function createLandingPage({ documentHead, siteUrl }) {
-  const description = '数学の学びを生かし、物理への理解も深めたい。そんな思いから、電験に必要な数学を学び、教材づくりにも挑戦することにしました。';
+  const description = '数学の学びを生かし、物理への理解も深めたい。そんな思いから、電験三種の「理論」に絞って学習し、教材づくりにも挑戦することにしました。';
   return `<!doctype html>
 <html lang="ja">
 <head>

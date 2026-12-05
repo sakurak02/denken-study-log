@@ -36,7 +36,7 @@ test('build publishes free categories, all records, numbered images and safe com
     assert.ok(dayPage.includes('コメント'));
     assert.ok(fs.readFileSync(path.join(fixture, 'public/daily/20261125/images/20261125-1.webp'), 'utf8') === 'image-1');
     const landing = fs.readFileSync(path.join(fixture, 'public/index.html'), 'utf8');
-    assert.ok(landing.includes('数学の学びを生かし、物理への理解も深めたい。'));
+    assert.ok(landing.includes('数学の学びを生かし、物理への理解も深めたい。そんな思いから、電験三種の「理論」に絞って学習し、教材づくりにも挑戦することにしました。'));
     assert.ok(!landing.includes('Shop') && !landing.includes('shop/'));
     assert.ok(!fs.existsSync(path.join(fixture, 'public/shop')));
     const sitemap = fs.readFileSync(path.join(fixture, 'public/sitemap.xml'), 'utf8');

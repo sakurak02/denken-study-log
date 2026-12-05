@@ -11,7 +11,7 @@ const dailyOutputDir = path.join(publicDir, "daily");
 const siteUrl = "https://sakurak02.github.io/denken-study-log";
 const siteName = "ゼロから電験";
 const defaultDescription =
-  "数学の学びを生かし、物理への理解も深めたい。そんな思いから、電験に必要な数学を学び、教材づくりにも挑戦することにしました。";
+  "数学の学びを生かし、物理への理解も深めたい。そんな思いから、電験三種の「理論」に絞って学習し、教材づくりにも挑戦することにしました。";
 const siteOgImageUrl = `${siteUrl}/assets/denken-banner.png`;
 const markdown = new MarkdownIt({ html: false, linkify: true, typographer: false, breaks: true });
 
