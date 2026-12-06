@@ -3,6 +3,7 @@ const path = require("node:path");
 const MarkdownIt = require("markdown-it");
 const { loadLogs } = require("./load-logs");
 const { createLandingPage } = require("./site-pages");
+const { lastModified, webpSize, imageSize, attr, tags, isNoindex } = require("./seo");
 
 const rootDir = path.resolve(__dirname, "..");
 const publicDir = path.join(rootDir, "public");
@@ -14,6 +15,21 @@ const defaultDescription =
   "数学の学びを生かし、物理への理解も深めたい。そんな思いから、電験三種の「理論」に絞って学習し、教材づくりにも挑戦することにしました。";
 const siteOgImageUrl = `${siteUrl}/assets/denken-banner.png`;
 const markdown = new MarkdownIt({ html: false, linkify: true, typographer: false, breaks: true });
+markdown.renderer.rules.image = (tokens, index, options, env, renderer) => {
+  const token = tokens[index];
+  token.attrSet("alt", renderer.renderInlineAsText(token.children, options, env));
+  token.attrSet("loading", "lazy");
+  token.attrSet("decoding", "async");
+  const url = new URL(token.attrGet("src"), env.pageUrl || `${siteUrl}/`);
+  if (url.href.startsWith(`${siteUrl}/`)) {
+    const file = path.resolve(publicDir, decodeURIComponent(url.pathname.slice(new URL(`${siteUrl}/`).pathname.length)));
+    if (file.startsWith(publicDir + path.sep)) {
+      const size = imageSize(file);
+      if (size) { token.attrSet("width", String(size.width)); token.attrSet("height", String(size.height)); }
+    }
+  }
+  return renderer.renderToken(tokens, index, options);
+};
 
 function escapeHtml(value = "") {
   return String(value)
@@ -125,13 +141,14 @@ function socialMetaTags({ title, description, url, image }) {
 <meta name="twitter:image" content="${escapeHtml(image)}">`;
 }
 
-function documentHead({ title, description, url, image = siteOgImageUrl, extra = "" }) {
+function documentHead({ title, description, url, canonical = url, image = siteOgImageUrl, extra = "" }) {
   return `<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>${escapeHtml(title)}</title>
-<link rel="icon" type="image/svg+xml" href="${url.includes("/daily/") ? "../../" : url.endsWith("/shop/") ? "../" : "./"}assets/favicon.svg">
+<link rel="icon" type="image/svg+xml" href="${siteUrl}/assets/favicon.svg">
 ${socialMetaTags({ title, description, url, image })}
-<link rel="canonical" href="${url}">
+<link rel="canonical" href="${canonical}">
+<link rel="alternate" type="application/rss+xml" title="ゼロから電験｜電験三種・理論の学習記録" href="${siteUrl}/feed.xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -194,13 +211,37 @@ function readableStyles() {
 @media(max-width:600px){.daily-log-grid{grid-template-columns:1fr}.daily-markdown-content{font-size:16px}.header-guide-copy{display:none}}`;
 }
 
+function imageSizeAttributes(log, filename) {
+  const size = log.imageSizes?.[filename];
+  return size ? ` width="${size.width}" height="${size.height}"` : "";
+}
+
+function renderStudyNote(source, minimum = 3, pageUrl = `${siteUrl}/`) {
+  const env = { pageUrl };
+  const tokens = markdown.parse(normalizeStudyNoteMarkdown(source), env);
+  const levels = [...new Set(tokens.filter((token) => token.type === "heading_open").map((token) => Number(token.tag.slice(1))))].sort();
+  let previous = minimum - 1;
+  const mapped = new Map();
+  for (const token of tokens) {
+    if (token.type !== "heading_open" && token.type !== "heading_close") continue;
+    const original = Number(token.tag.slice(1));
+    if (token.type === "heading_open") {
+      token.attrSet("class", `markdown-heading-original-${original}`);
+      previous = Math.min(6, previous + 1, minimum + levels.indexOf(original));
+      mapped.set(original, previous);
+    }
+    token.tag = `h${mapped.get(original)}`;
+  }
+  return markdown.renderer.render(tokens, markdown.options, env);
+}
+
 function dailyLogDataAttributes(log) {
-  return `data-daily-log-entry data-category="${escapeAttribute(log.category)}" data-date-key="${log.dateKey}" data-date="${escapeAttribute(log.date)}" data-year="${log.dateKey.slice(0, 4)}" data-month="${log.dateKey.slice(4, 6)}" data-card-excerpt="${escapeAttribute(cardExcerptFromMarkdown(log.markdown))}" data-archive-excerpt="${escapeAttribute(excerptFromMarkdown(log.markdown))}" data-cover-image="${escapeAttribute(log.coverImage || "")}" data-page-count="${log.pageCount}"`;
+  return `data-daily-log-entry data-category="${escapeAttribute(log.category)}" data-date-key="${log.dateKey}" data-date="${escapeAttribute(log.date)}" data-year="${log.dateKey.slice(0, 4)}" data-month="${log.dateKey.slice(4, 6)}" data-card-excerpt="${escapeAttribute(cardExcerptFromMarkdown(log.markdown))}" data-archive-excerpt="${escapeAttribute(excerptFromMarkdown(log.markdown))}" data-cover-image="${escapeAttribute(log.coverImage || "")}" data-page-count="${log.pageCount}" data-cover-width="${log.imageSizes?.[log.coverImage]?.width || ""}" data-cover-height="${log.imageSizes?.[log.coverImage]?.height || ""}"`;
 }
 
 function createDailyLogCard(log) {
   const image = log.coverImage
-    ? `<img class="daily-log-image" src="./daily/${log.dateKey}/images/${encodeURIComponent(log.coverImage)}" alt="${escapeHtml(formatJapaneseDate(log.date))}の学習写真" loading="lazy">`
+    ? `<img class="daily-log-image" src="./daily/${log.dateKey}/images/${encodeURIComponent(log.coverImage)}" alt="${escapeAttribute(`${formatJapaneseDate(log.date)} ${log.category}の学習写真`)}"${imageSizeAttributes(log, log.coverImage)} loading="lazy" decoding="async">`
     : `<div class="daily-log-image-placeholder" aria-label="学習写真なし"><span>NO IMAGE</span></div>`;
   const pageLabel = `写真 ${log.pageCount}枚`;
   return `<article class="daily-log-card" ${dailyLogDataAttributes(log)}>
@@ -282,7 +323,7 @@ function homepageScript() {
 
   const applyData = (element, entry) => {
     element.dataset.dailyLogEntry = "";
-    for (const key of ["dateKey", "date", "year", "month", "category", "cardExcerpt", "archiveExcerpt", "coverImage", "pageCount"]) element.dataset[key] = entry[key];
+    for (const key of ["dateKey", "date", "year", "month", "category", "cardExcerpt", "archiveExcerpt", "coverImage", "pageCount", "coverWidth", "coverHeight"]) element.dataset[key] = entry[key];
   };
   const japaneseDate = (date) => {
     const [year, month, day] = date.split("-").map(Number);
@@ -302,7 +343,9 @@ function homepageScript() {
       const image = document.createElement("img");
       image.className = "daily-log-image";
       image.src = "./daily/" + entry.dateKey + "/images/" + encodeURIComponent(entry.coverImage);
-      image.alt = japaneseDate(entry.date) + "の学習写真";
+      image.alt = japaneseDate(entry.date) + " " + entry.category + "の学習写真";
+      image.decoding = "async";
+      if (entry.coverWidth && entry.coverHeight) { image.width = Number(entry.coverWidth); image.height = Number(entry.coverHeight); }
       image.loading = "lazy";
       media.append(image);
     } else {
@@ -482,14 +525,14 @@ function createHomePage(logs) {
     ? `<div class="daily-log-subheading">LATEST</div>
     <div class="daily-log-grid" id="daily-log-latest">${latest.map(createDailyLogCard).join("\n")}</div>
     <section class="daily-log-archive" id="daily-log-archive" aria-labelledby="daily-log-archive-title"${archived.length ? "" : " hidden"}>
-      <div class="daily-log-archive-heading" id="daily-log-archive-title">過去の学習記録</div>
+      <h3 class="daily-log-archive-heading" id="daily-log-archive-title">過去の学習記録</h3>
       <div id="daily-log-years">${groupArchive(archived)}</div>
     </section>`
     : `<p class="daily-log-empty">学習記録はまだありません。</p>`;
   return `<!DOCTYPE html>
 <html lang="ja">
 <head>
-${documentHead({ title: "電験学習記録 | Denken Study Log", description: defaultDescription, url: `${siteUrl}/study-log.html`, image: ogImage })}
+${documentHead({ title: "電験三種・理論の学習記録｜ゼロから電験", description: "電験三種の理論を、必要な数学の基礎から学ぶ日々の記録。学習写真とコメントを日付・カテゴリー別に掲載します。", url: `${siteUrl}/study-log.html`, image: ogImage })}
 <style>${baseStyles()}\n${homeStyles()}\n${readableStyles()}</style>
 </head>
 <body>
@@ -497,10 +540,10 @@ ${someCloudsLink()}
 <header><div class="header-inner">
   <div class="header-title">DENKEN STUDY LOG</div>
   <h1 class="header-date">電験学習記録</h1>
-  <div class="header-guide-wrap"><span class="header-guide-copy">クーモとまなぶ</span><img class="header-guide" src="./images/kuumo/s1.png" alt="案内キャラクター クーモ"></div>
+  <div class="header-guide-wrap"><span class="header-guide-copy">クーモとまなぶ</span><img class="header-guide" src="./images/kuumo/s1.png" alt="案内キャラクター クーモ" width="1254" height="1254" decoding="async"></div>
 </div></header>
 <main>
-  <p style="margin-bottom:24px"><a href="./">ゼロから電験 トップへ</a></p>
+  <p style="margin-bottom:24px"><a href="./">ゼロから電験 トップへ</a>　<a href="./feed.xml">RSS</a>${materialNavigation()}</p>
   <section class="daily-log-section" aria-labelledby="daily-log-title">
     <div class="daily-log-heading"><div class="daily-log-kicker">LEARNING LOG</div><h2 id="daily-log-title">学習記録</h2></div>
     ${logContent}
@@ -542,8 +585,8 @@ function dailyStyles() {
 .daily-markdown-heading { margin-bottom: 18px; color: var(--accent); font: 600 11px/1.5 "JetBrains Mono", monospace; letter-spacing: .1em; }
 .daily-markdown-content { font-size: 15px; line-height: 1.9; }
 .daily-markdown-content > *:first-child { margin-top: 0; }
-.daily-markdown-content h1, .daily-markdown-content h2, .daily-markdown-content h3 { margin: 30px 0 12px; line-height: 1.55; }
-.daily-markdown-content h1 { font-size: 21px; } .daily-markdown-content h2 { font-size: 18px; } .daily-markdown-content h3 { font-size: 16px; }
+.daily-markdown-content .markdown-heading-original-1, .daily-markdown-content .markdown-heading-original-2, .daily-markdown-content .markdown-heading-original-3 { margin: 30px 0 12px; line-height: 1.55; }
+.daily-markdown-content .markdown-heading-original-1 { font-size: 21px; } .daily-markdown-content .markdown-heading-original-2 { font-size: 18px; } .daily-markdown-content .markdown-heading-original-3 { font-size: 16px; }
 .daily-markdown-content p, .daily-markdown-content ul, .daily-markdown-content ol, .daily-markdown-content blockquote, .daily-markdown-content pre, .daily-markdown-content table { margin: 0 0 18px; }
 .daily-markdown-content ul, .daily-markdown-content ol { max-width: 100%; margin: .75rem 0 .75rem 1.5rem; padding-left: 1rem; }
 .daily-markdown-content li { margin: .35rem 0; line-height: 1.8; overflow-wrap: anywhere; }
@@ -582,15 +625,18 @@ function createDailyPage(log, index, logs, categoryView) {
   const markdownSource = withoutFirstHeading(log.markdown);
   const noteHeading = "コメント";
   const note = markdownSource
-    ? `<section class="daily-markdown" aria-labelledby="daily-markdown-heading"><h2 class="daily-markdown-heading" id="daily-markdown-heading">${noteHeading}</h2><div class="daily-markdown-content">${markdown.render(normalizeStudyNoteMarkdown(markdownSource))}</div></section>`
+    ? `<section class="daily-markdown" aria-labelledby="daily-markdown-heading"><h2 class="daily-markdown-heading" id="daily-markdown-heading">${noteHeading}</h2><div class="daily-markdown-content">${renderStudyNote(markdownSource, 3, url)}</div></section>`
     : "";
-  const description = excerptFromMarkdown(log.markdown, 140) || defaultDescription;
+  const context = [category, log.material, log.scope].filter(Boolean).join("・");
+  const pageTitle = `${formatDotDate(log.date)} ${context}${categoryView ? "のカテゴリー別写真" : ""}｜電験三種・理論の学習記録｜${siteName}`;
+  const description = `${formatJapaneseDate(log.date)}の電験三種・理論の学習記録。${context}。${categoryView ? `${category}のカテゴリー別写真${photos.length}枚。` : ""}${excerptFromMarkdown(log.markdown, 120) || `学習写真${photos.length}枚と、その日の学習内容を掲載しています。`}`;
+  const canonical = `${siteUrl}/daily/${log.dateKey}/`;
   const coverUrl = coverImage ? `${siteUrl}/daily/${log.dateKey}/images/${encodeURIComponent(coverImage)}` : siteOgImageUrl;
   const images = photos.length
     ? photos.map((image, imageIndex) => `<figure class="daily-sheet">
   <figcaption class="daily-sheet-label">写真 ${imageIndex + 1} / ${photos.length}枚</figcaption>
   <a class="daily-sheet-link" href="./images/${encodeURIComponent(image)}" target="_blank" rel="noopener" aria-label="${escapeHtml(formatJapaneseDate(log.date))} 写真${imageIndex + 1}を原寸で開く">
-    <img class="daily-sheet-image" src="./images/${encodeURIComponent(image)}" alt="${escapeHtml(formatJapaneseDate(log.date))} 学習記録 ページ${imageIndex + 1}" loading="lazy">
+    <img class="daily-sheet-image" src="./images/${encodeURIComponent(image)}" alt="${escapeAttribute(`${formatJapaneseDate(log.date)} ${category}${log.scope ? ` ${log.scope}` : ""}の学習ノート 写真${imageIndex + 1}`)}"${imageSizeAttributes(log, image)} loading="${imageIndex === 0 ? "eager" : "lazy"}" decoding="async">
   </a>
 </figure>`).join("\n")
     : `<p class="daily-no-images">学習写真はありません。</p>`;
@@ -602,14 +648,14 @@ function createDailyPage(log, index, logs, categoryView) {
   return `<!DOCTYPE html>
 <html lang="ja">
 <head>
-${documentHead({ title: `${formatDotDate(log.date)} | 電験学習記録`, description, url, image: coverUrl, extra: mathJaxTags() })}
+${documentHead({ title: pageTitle, description, url, canonical, image: coverUrl, extra: /\$|\\\(|\\\[/.test(markdownSource) ? mathJaxTags() : "" })}
 <style>${baseStyles()}\n${dailyStyles()}\n${readableStyles()}</style>
 </head>
 <body>
 ${someCloudsLink()}
-<header><div class="header-inner"><div class="header-title">DENKEN STUDY LOG</div><div class="header-date">電験学習記録</div><div class="header-guide-wrap"><span class="header-guide-copy">クーモとまなぶ</span><img class="header-guide" src="../../images/kuumo/s1.png" alt="案内キャラクター クーモ"></div></div></header>
+<header><div class="header-inner"><div class="header-title">DENKEN STUDY LOG</div><div class="header-date">電験学習記録</div><div class="header-guide-wrap"><span class="header-guide-copy">クーモとまなぶ</span><img class="header-guide" src="../../images/kuumo/s1.png" alt="案内キャラクター クーモ" width="1254" height="1254" decoding="async"></div></div></header>
 <main class="record-main">
-  <div class="page-actions"><a class="text-link" href="../../study-log.html">← 学習記録へ戻る</a>　<a class="text-link" href="../../">ゼロから電験 トップへ</a></div>
+  <div class="page-actions"><a class="text-link" href="../../study-log.html">← 学習記録へ戻る</a>　<a class="text-link" href="../../">ゼロから電験 トップへ</a>${materialNavigation()}</div>
   <div class="page-head"><div class="page-kicker">LEARNING LOG</div><h1>${formatDotDate(log.date)}</h1><p class="log-category">${escapeHtml(category)}</p></div>
   <article class="daily-entry">
     <section class="daily-sheets" aria-label="${escapeHtml(formatJapaneseDate(log.date))}の学習写真">${images}</section>
@@ -653,11 +699,12 @@ function publicPageUrls(directory = publicDir) {
     if (!entry.isFile() || !entry.name.endsWith(".html")) continue;
     if (/^google.*\.html$/.test(entry.name) || entry.name === "404.html") continue;
     const html = fs.readFileSync(filename, "utf8");
-    // Respect an explicit indexing opt-out on future public pages.
-    const robotsTags = html.match(/<meta\b(?=[^>]*\bname\s*=\s*["'](?:robots|googlebot)["'])[^>]*>/gi) || [];
-    if (robotsTags.some((tag) => /\bcontent\s*=\s*["'][^"']*\b(?:noindex|none)\b/i.test(tag))) continue;
+    if (isNoindex(html)) continue;
     const relative = path.relative(publicDir, filename).split(path.sep).map(encodeURIComponent).join("/");
-    urls.push(`${siteUrl}/${relative.replace(/(^|\/)index\.html$/, "$1")}`);
+    const url = `${siteUrl}/${relative.replace(/(^|\/)index\.html$/, "$1")}`;
+    const canonical = tags(html, "link").find((tag) => attr(tag, "rel") === "canonical");
+    // Keep discovering all public HTML, but list only its preferred URL.
+    if (!canonical || attr(canonical, "href") === url) urls.push(url);
   }
   return urls;
 }
@@ -666,15 +713,91 @@ function writeSitemap() {
   const urls = [...new Set(publicPageUrls())].sort();
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map((url) => `  <url>\n    <loc>${escapeHtml(url)}</loc>\n  </url>`).join("\n")}
+${urls.map((url) => {
+    const relative = decodeURIComponent(url.slice(siteUrl.length + 1));
+    const daily = relative.match(/^daily\/(\d{4})(\d{2})(\d{2})\//);
+    const material = relative.match(/^materials\/([^/]+)\/$/);
+    const sources = daily ? [`logs/${daily[1]}/${daily[2]}/${daily[3]}`, `public/${relative}`]
+      : material ? [`materials/${material[1]}.md`, `public/${relative}`]
+      : relative === "materials/" ? ["materials", "public/materials"]
+      : relative.startsWith("materials/") ? [`public/${relative}`]
+      : relative === "study-log.html" ? ["logs", "materials", "public/materials"]
+      : ["scripts/site-pages.js", "public/assets/landing.css", "public/assets/denken-banner.png", "materials", "public/materials"];
+    const modified = lastModified(rootDir, [...sources, "scripts/build.js", "scripts/seo.js", "scripts/load-logs.js"]);
+    return `  <url>\n    <loc>${escapeHtml(url)}</loc>${modified ? `\n    <lastmod>${modified}</lastmod>` : ""}\n  </url>`;
+  }).join("\n")}
 </urlset>
 `;
   fs.writeFileSync(path.join(publicDir, "sitemap.xml"), xml, "utf8");
 }
 
+function writeRss(logs) {
+  const sorted = [...logs].sort((a, b) => b.dateKey.localeCompare(a.dateKey)).slice(0, 30);
+  const modified = lastModified(rootDir, ["logs", "scripts/build.js", "scripts/seo.js"]);
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>
+<title>ゼロから電験｜電験三種・理論の学習記録</title><link>${siteUrl}/study-log.html</link>
+<description>${escapeHtml(defaultDescription)}</description><language>ja</language>
+<atom:link href="${siteUrl}/feed.xml" rel="self" type="application/rss+xml"/>
+${modified ? `<lastBuildDate>${new Date(modified).toUTCString()}</lastBuildDate>` : ""}
+${sorted.map((log) => `<item><title>${escapeHtml(`${formatDotDate(log.date)} ${log.category}｜電験三種・理論の学習記録`)}</title><link>${siteUrl}/daily/${log.dateKey}/</link><guid isPermaLink="true">${siteUrl}/daily/${log.dateKey}/</guid><pubDate>${new Date(`${log.date}T00:00:00+09:00`).toUTCString()}</pubDate><description>${escapeHtml(excerptFromMarkdown(log.markdown) || `${formatJapaneseDate(log.date)}の${log.category}の学習記録。学習写真${log.pageCount}枚。`)}</description></item>`).join("\n")}
+</channel></rss>\n`;
+  fs.writeFileSync(path.join(publicDir, "feed.xml"), xml, "utf8");
+}
+
+let materialPages = [];
+function materialNavigation() {
+  return materialPages.length ? `　<a href="${siteUrl}/materials/">電験三種・理論の教材</a>` : "";
+}
+
+function buildMaterials() {
+  const sourceDir = path.join(rootDir, "materials");
+  const outputDir = path.join(publicDir, "materials");
+  const marker = "<!-- generated-denken-material -->";
+  // Remove only our own generated HTML; hand-written materials and assets survive.
+  const clean = (dir) => {
+    if (!fs.existsSync(dir)) return;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) clean(file);
+      else if (entry.isFile() && entry.name.endsWith(".html") && fs.readFileSync(file, "utf8").startsWith(marker)) fs.unlinkSync(file);
+    }
+  };
+  clean(outputDir);
+  materialPages = [];
+  for (const entry of fs.existsSync(sourceDir) ? fs.readdirSync(sourceDir, { withFileTypes: true }) : []) {
+    if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
+    const slug = entry.name.slice(0, -3);
+    if (!/^[\p{L}\p{N}][\p{L}\p{N}_-]*$/u.test(slug) || /^(assets|images)$/i.test(slug)) throw new Error(`教材のファイル名が不正です: ${entry.name}`);
+    const source = fs.readFileSync(path.join(sourceDir, entry.name), "utf8");
+    const front = source.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+    const field = (key) => front?.[1].match(new RegExp(`^${key}:[ \\t]*(.+)$`, "m"))?.[1].trim().replace(/^(["'])([\s\S]*)\1$/, "$2");
+    const body = front ? source.slice(front[0].length).trim() : source.trim();
+    const heading = body.match(/^#\s+(.+)$/m);
+    const title = field("title") || heading?.[1] || slug;
+    const content = heading && body.startsWith(heading[0]) ? body.slice(heading[0].length).trim() : body;
+    const description = field("description") || `${title}。電験三種の理論を基礎から学ぶ教材。${excerptFromMarkdown(content, 100)}`;
+    materialPages.push({ slug, title, description, content, url: `${siteUrl}/materials/${encodeURIComponent(slug)}/` });
+  }
+  materialPages.sort((a, b) => a.slug.localeCompare(b.slug, "ja"));
+  const write = (file, title, description, url, content) => {
+    if (fs.existsSync(file)) throw new Error(`手書き教材と生成先が重複しています: ${file}`);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, `${marker}\n<!DOCTYPE html><html lang="ja"><head>
+${documentHead({ title: `${title}｜電験三種・理論の教材｜${siteName}`, description, url, extra: /\$|\\\(|\\\[/.test(content) ? mathJaxTags() : "" })}
+<style>${baseStyles()}\n${dailyStyles()}\n${readableStyles()}</style></head><body>
+<main class="record-main"><nav class="page-actions"><a href="${siteUrl}/">ゼロから電験 トップへ</a>　<a href="${siteUrl}/study-log.html">学習記録</a>${url.endsWith("/materials/") ? "" : materialNavigation()}</nav>
+<div class="page-head"><h1>${escapeHtml(title)}</h1></div><div class="daily-markdown-content">${content}</div></main></body></html>\n`);
+  };
+  for (const page of materialPages) write(path.join(outputDir, page.slug, "index.html"), page.title, page.description, page.url, renderStudyNote(page.content, 2, page.url));
+  if (materialPages.length) write(path.join(outputDir, "index.html"), "教材一覧", "電験三種の理論を基礎から学ぶための教材一覧。各教材の解説と関連する学習記録を掲載します。", `${siteUrl}/materials/`, `<ul>${materialPages.map((page) => `<li><a href="${page.url}">${escapeHtml(page.title)}</a></li>`).join("")}</ul>`);
+}
+
 function build() {
   const logs = loadLogs(logsDir);
+  for (const log of logs) log.imageSizes = Object.fromEntries(log.images.map((name) => [name, webpSize(path.join(log.sourceDir, name))]));
   cleanPublicOutput();
+  buildMaterials();
   for (const [index, log] of logs.entries()) {
     const outputDir = path.join(dailyOutputDir, log.dateKey);
     const outputImagesDir = path.join(outputDir, "images");
@@ -693,8 +816,9 @@ function build() {
     }
   }
   fs.writeFileSync(path.join(publicDir, "study-log.html"), createHomePage(logs), "utf8");
-  fs.writeFileSync(path.join(publicDir, "index.html"), createLandingPage({ documentHead, siteUrl }), "utf8");
+  fs.writeFileSync(path.join(publicDir, "index.html"), createLandingPage({ documentHead, siteUrl, materialLinks: materialNavigation() }), "utf8");
   writeSitemap();
+  writeRss(logs);
   fs.writeFileSync(path.join(publicDir, "robots.txt"), `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}/sitemap.xml\n`, "utf8");
   console.log("Denken Study Log build complete.");
   console.log(`Daily logs : ${logs.length}`);

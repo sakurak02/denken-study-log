@@ -1,18 +1,18 @@
 // Landing page stays separate from record generation. Future Denken-only shop
 // pages can be added here; no shop link or product data is published today.
-function createLandingPage({ documentHead, siteUrl }) {
+function createLandingPage({ documentHead, siteUrl, materialLinks = "" }) {
   const description = '数学の学びを生かし、物理への理解も深めたい。そんな思いから、電験三種の「理論」に絞って学習し、教材づくりにも挑戦することにしました。';
   return `<!doctype html>
 <html lang="ja">
 <head>
-${documentHead({title: 'ゼロから電験｜電験の数学と学習記録', description, url: `${siteUrl}/`})}
+${documentHead({title: 'ゼロから電験｜電験三種・理論を基礎から学ぶ', description, url: `${siteUrl}/`})}
 <link rel="stylesheet" href="./assets/landing.css">
 </head>
 <body>
 <a class="skip-link" href="#main">本文へ移動</a>
 <header class="hero">
   <h1 class="visually-hidden">ゼロから電験</h1>
-  <img class="denken-banner" src="./assets/denken-banner.png" width="1672" height="941" alt="ゼロから電験。電験に必要な数学を、基礎から。64歳からの挑戦と学習記録">
+  <img class="denken-banner" src="./assets/denken-banner.png" width="1672" height="941" fetchpriority="high" decoding="async" alt="ゼロから電験。電験に必要な数学を、基礎から。64歳からの挑戦と学習記録">
 </header>
 <main class="home-main" id="main">
   <p class="introduction">${description}</p>
@@ -23,6 +23,7 @@ ${documentHead({title: 'ゼロから電験｜電験の数学と学習記録', de
       <p>日々の学びを、写真とコメントで。</p>
     </a>
   </nav>
+  ${materialLinks ? `<p>${materialLinks}</p>` : ""}
 </main>
 <footer class="footer"><a href="https://sakurak02.github.io/some-clouds/">some clouds</a></footer>
 </body>

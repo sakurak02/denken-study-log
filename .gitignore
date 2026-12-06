@@ -9,3 +9,7 @@ private/
 drafts/
 .env
 .env.*
+
+public/feed.xml
+public/materials/index.html
+public/materials/*/index.html

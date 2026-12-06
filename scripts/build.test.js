@@ -61,7 +61,7 @@ test('an empty site builds without fabricated study records', () => {
   }
 });
 
-test('sitemap discovers category and material pages on each build and preserves verification HTML', () => {
+test('sitemap discovers canonical daily and material pages on each build and preserves verification HTML', () => {
   const root = path.resolve(__dirname, '..');
   const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'denken-seo-'));
   const base = 'https://sakurak02.github.io/denken-study-log';
@@ -86,7 +86,6 @@ test('sitemap discovers category and material pages on each build and preserves 
     const readUrls = () => [...fs.readFileSync(path.join(publicDir, 'sitemap.xml'), 'utf8').matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1]);
     assert.deepEqual(readUrls(), [
       `${base}/`, `${base}/daily/20261206/`,
-      `${base}/daily/20261206/category-1.html`, `${base}/daily/20261206/category-2.html`,
       `${base}/materials/`, `${base}/study-log.html`
     ]);
     fs.writeFileSync(path.join(materials, '新教材.html'), '<h1>新教材</h1>');

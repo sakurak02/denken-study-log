@@ -5,7 +5,8 @@
   "description": "電験の学習画像とMarkdownによる学習記録",
   "scripts": {
     "build": "node scripts/build.js",
-    "test": "node --test"
+    "test": "node --test",
+    "check:seo": "node scripts/check-seo.js"
   },
   "repository": {
     "type": "git",
