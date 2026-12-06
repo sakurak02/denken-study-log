@@ -626,7 +626,7 @@ ${someCloudsLink()}
 
 function cleanPublicOutput() {
   fs.mkdirSync(publicDir, { recursive: true });
-  const preserved = new Set(["assets", "images", "daily", "og-image.png", "CNAME", ".nojekyll"]);
+  const preserved = new Set(["assets", "images", "daily", "materials", "og-image.png", "CNAME", ".nojekyll"]);
   for (const entry of fs.readdirSync(publicDir, { withFileTypes: true })) {
     if (!preserved.has(entry.name) && !/^google.*\.html$/.test(entry.name)) fs.rmSync(path.join(publicDir, entry.name), { recursive: true, force: true });
   }
@@ -642,12 +642,31 @@ function retainedDailyKeys(logs) {
   ).sort().reverse();
 }
 
-function writeSitemap(logs) {
-  const dailyKeys = [...logs.map((log) => log.dateKey), ...retainedDailyKeys(logs)];
-  const urls = [`${siteUrl}/`, `${siteUrl}/study-log.html`, ...dailyKeys.map((key) => `${siteUrl}/daily/${key}/`)];
+function publicPageUrls(directory = publicDir) {
+  const urls = [];
+  for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
+    const filename = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      if (!["assets", "images"].includes(entry.name)) urls.push(...publicPageUrls(filename));
+      continue;
+    }
+    if (!entry.isFile() || !entry.name.endsWith(".html")) continue;
+    if (/^google.*\.html$/.test(entry.name) || entry.name === "404.html") continue;
+    const html = fs.readFileSync(filename, "utf8");
+    // Respect an explicit indexing opt-out on future public pages.
+    const robotsTags = html.match(/<meta\b(?=[^>]*\bname\s*=\s*["'](?:robots|googlebot)["'])[^>]*>/gi) || [];
+    if (robotsTags.some((tag) => /\bcontent\s*=\s*["'][^"']*\b(?:noindex|none)\b/i.test(tag))) continue;
+    const relative = path.relative(publicDir, filename).split(path.sep).map(encodeURIComponent).join("/");
+    urls.push(`${siteUrl}/${relative.replace(/(^|\/)index\.html$/, "$1")}`);
+  }
+  return urls;
+}
+
+function writeSitemap() {
+  const urls = [...new Set(publicPageUrls())].sort();
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map((url) => `  <url>\n    <loc>${url}</loc>\n  </url>`).join("\n")}
+${urls.map((url) => `  <url>\n    <loc>${escapeHtml(url)}</loc>\n  </url>`).join("\n")}
 </urlset>
 `;
   fs.writeFileSync(path.join(publicDir, "sitemap.xml"), xml, "utf8");
@@ -675,7 +694,7 @@ function build() {
   }
   fs.writeFileSync(path.join(publicDir, "study-log.html"), createHomePage(logs), "utf8");
   fs.writeFileSync(path.join(publicDir, "index.html"), createLandingPage({ documentHead, siteUrl }), "utf8");
-  writeSitemap(logs);
+  writeSitemap();
   fs.writeFileSync(path.join(publicDir, "robots.txt"), `User-agent: *\nAllow: /\n\nSitemap: ${siteUrl}/sitemap.xml\n`, "utf8");
   console.log("Denken Study Log build complete.");
   console.log(`Daily logs : ${logs.length}`);

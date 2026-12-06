@@ -60,3 +60,46 @@ test('an empty site builds without fabricated study records', () => {
     fs.rmSync(fixture, { recursive: true, force: true });
   }
 });
+
+test('sitemap discovers category and material pages on each build and preserves verification HTML', () => {
+  const root = path.resolve(__dirname, '..');
+  const fixture = fs.mkdtempSync(path.join(os.tmpdir(), 'denken-seo-'));
+  const base = 'https://sakurak02.github.io/denken-study-log';
+  try {
+    fs.cpSync(path.join(root, 'scripts'), path.join(fixture, 'scripts'), { recursive: true });
+    const publicDir = path.join(fixture, 'public');
+    const materials = path.join(publicDir, 'materials');
+    fs.mkdirSync(materials, { recursive: true });
+    fs.writeFileSync(path.join(materials, 'index.html'), '<h1>教材</h1>');
+    fs.writeFileSync(path.join(materials, 'hidden.html'), '<meta content="noindex, follow" name="robots">');
+    fs.writeFileSync(path.join(materials, '404.html'), '<h1>Not found</h1>');
+    const verification = fs.readFileSync(path.join(root, 'public/google296662f7c3e82eca.html'));
+    const verificationPath = path.join(publicDir, 'google296662f7c3e82eca.html');
+    fs.writeFileSync(verificationPath, verification);
+    const logDir = path.join(fixture, 'logs/2026/12/06');
+    fs.mkdirSync(logDir, { recursive: true });
+    fs.writeFileSync(path.join(logDir, '20261206.md'), '---\ncategories:\n  - category: 数学\n    images: []\n  - category: 理論\n    images: []\n---\n\n復習');
+    const build = () => execFileSync(process.execPath, ['scripts/build.js'], {
+      cwd: fixture, env: { ...process.env, NODE_PATH: path.join(root, 'node_modules') }
+    });
+    build();
+    const readUrls = () => [...fs.readFileSync(path.join(publicDir, 'sitemap.xml'), 'utf8').matchAll(/<loc>(.*?)<\/loc>/g)].map((match) => match[1]);
+    assert.deepEqual(readUrls(), [
+      `${base}/`, `${base}/daily/20261206/`,
+      `${base}/daily/20261206/category-1.html`, `${base}/daily/20261206/category-2.html`,
+      `${base}/materials/`, `${base}/study-log.html`
+    ]);
+    fs.writeFileSync(path.join(materials, '新教材.html'), '<h1>新教材</h1>');
+    fs.unlinkSync(path.join(materials, 'index.html'));
+    fs.mkdirSync(path.join(fixture, 'logs/2026/12/07'), { recursive: true });
+    fs.writeFileSync(path.join(fixture, 'logs/2026/12/07/20261207.md'), '新しい学習記録');
+    build();
+    assert.ok(readUrls().includes(`${base}/materials/${encodeURIComponent('新教材')}.html`));
+    assert.ok(readUrls().includes(`${base}/daily/20261207/`));
+    assert.ok(!readUrls().includes(`${base}/materials/`));
+    assert.deepEqual(fs.readFileSync(verificationPath), verification);
+    assert.equal(fs.readFileSync(path.join(publicDir, 'robots.txt'), 'utf8'), `User-agent: *\nAllow: /\n\nSitemap: ${base}/sitemap.xml\n`);
+  } finally {
+    fs.rmSync(fixture, { recursive: true, force: true });
+  }
+});

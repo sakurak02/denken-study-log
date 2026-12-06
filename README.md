@@ -71,6 +71,23 @@ categories:
 
 Settings → Pages → Build and deployment → Source を **GitHub Actions** にします。リポジトリのActionsが有効なら、mainへのPushで自動公開されます。手動再実行はActions → Deploy Denken Study Log → Run workflowです。
 
+## サイトマップと検索エンジン
+
+公開サイトマップは <https://sakurak02.github.io/denken-study-log/sitemap.xml> です。
+mainへのpush時に、GitHub Actionsがページ生成後の公開HTMLを走査し、毎回自動更新して公開します。
+トップ、学習記録一覧、日別ページ、カテゴリー別ページを掲載します。
+`index.html` は末尾 `/` のURLに統一します。
+
+今後の教材ページは `public/materials/` にHTMLと必要なファイルを追加してください（例：`public/materials/ohms-law/index.html`）。
+このディレクトリはビルド時に保持され、HTMLはサイトマップに自動掲載されます。
+将来スクリプトで教材を生成する場合も、`writeSitemap()` の呼び出し前に公開HTMLを出力すれば自動反映されます。
+教材への案内リンクや各ページのcanonical URLは、教材作成時に設定してください。
+
+Google所有権確認用HTML、404ページ、画像・アセット、`robots` または `googlebot` のmetaタグで `noindex` / `none` を指定したページは掲載しません。
+所有権確認HTMLの内容はビルドで変更しません。
+`robots.txt` はクロールを許可し、サイトマップのURLを通知します。
+Search Consoleには上記の `sitemap.xml` を送信できます。掲載・送信によってインデックス登録が保証されるわけではありません。
+
 ## 開発時の確認
 
 Node.js 22以上で実行します。
