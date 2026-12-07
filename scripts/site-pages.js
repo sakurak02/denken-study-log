@@ -16,6 +16,10 @@ ${documentHead({title: 'ゼロから電験｜電験三種・理論を基礎か�
 </header>
 <main class="home-main" id="main">
   <p class="introduction">${description}</p>
+  <div class="physics-update">
+    <p>現在、電験三種の理論を学ぶための基礎として、高校物理の電磁気分野を学習中です。</p>
+    <p><a href="https://sakurak02.github.io/physics-study-log/study-log.html">物理の学習記録はこちら</a></p>
+  </div>
   <nav class="entrances" aria-label="電験の学習記録">
     <a class="entrance" href="./study-log.html">
       <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 12c-5-4-12-5-20-3v29c8-2 15-1 20 3 5-4 12-5 20-3V9c-8-2-15-1-20 3v29"/><path d="M10 16c3-.4 6 0 8 1m-8 6c3-.4 6 0 8 1m12-7c2-1 5-1.4 8-1m-8 8c2-1 5-1.4 8-1"/></svg>

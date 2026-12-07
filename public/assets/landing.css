@@ -9,6 +9,8 @@ a:focus-visible{outline:2px solid #9c7733;outline-offset:7px}
 .denken-banner{display:block;width:100%;height:auto;max-height:620px;object-fit:contain}
 .home-main{width:min(960px,calc(100% - 64px));margin:auto}
 .introduction{max-width:690px;margin:38px auto 0;line-height:2.1}
+.physics-update{max-width:690px;margin:20px auto 0;line-height:2.1}
+.physics-update p+p{margin-top:8px}
 .entrances{display:grid;grid-template-columns:1fr;padding:22px 0 32px}
 .entrance{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:160px;padding:24px 12px;text-decoration:none;border-radius:8px}
 a.entrance:hover{background:#f5f7f9}
