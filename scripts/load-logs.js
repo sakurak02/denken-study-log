@@ -116,6 +116,8 @@ function parseLogMarkdown(source) {
   const fields = frontMatter[1];
   return {
     category: readScalar(fields, "category") || "未分類",
+    theme: readScalar(fields, "学習テーマ"),
+    youtube: readYouTube(fields),
     categoryAssignments: readCategoryAssignments(fields),
     material: readScalar(fields, "教材"),
     scope: readScalar(fields, "範囲"),
@@ -125,6 +127,22 @@ function parseLogMarkdown(source) {
     joy: readRating(fields, "喜び度", "☀"),
     markdown: source.slice(frontMatter[0].length)
   };
+}
+
+function readYouTube(fields) {
+  const value = readScalar(fields, "YouTube");
+  if (!value) return value;
+  try {
+    const url = new URL(value);
+    const video = /^[A-Za-z0-9_-]{11}$/;
+    const valid = url.hostname === "youtu.be"
+      ? video.test(url.pathname.slice(1))
+      : ["youtube.com", "www.youtube.com", "m.youtube.com"].includes(url.hostname) &&
+        ((url.pathname === "/watch" && video.test(url.searchParams.get("v") || "")) ||
+          /^\/(?:shorts|live)\/[A-Za-z0-9_-]{11}\/?$/.test(url.pathname));
+    if (url.protocol === "https:" && !url.username && !url.password && !url.port && valid) return url.href;
+  } catch {}
+  throw new Error("YouTubeには https://www.youtube.com/watch?v=動画ID または https://youtu.be/動画ID などの動画URLを入力してください（未入力も可）。");
 }
 
 function isValidDateKey(dateKey) {

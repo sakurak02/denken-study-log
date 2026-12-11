@@ -203,6 +203,7 @@ function readableStyles() {
 .daily-log-date,.daily-log-archive-date{font-size:14px}
 .daily-log-body .log-category,.log-category,.page-head .log-category{font-size:14px}
 .daily-log-excerpt,.daily-log-archive-excerpt,.daily-markdown-content,.daily-log-empty{font-size:16px}
+.study-theme{margin-top:8px;font-size:16px;font-weight:600;overflow-wrap:anywhere}.page-head .study-theme{font-size:18px}
 .daily-log-body{padding:12px}.daily-log-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
 .category-index summary,.daily-log-month>summary,.text-link,.daily-log-archive-heading{font-size:14px}
 .daily-markdown-heading{font-size:14px}.daily-log-archive-date{overflow-wrap:anywhere}
@@ -235,8 +236,12 @@ function renderStudyNote(source, minimum = 3, pageUrl = `${siteUrl}/`) {
   return markdown.renderer.render(tokens, markdown.options, env);
 }
 
+function archiveExcerpt(log) {
+  return [log.theme, excerptFromMarkdown(log.markdown)].filter(Boolean).join(" / ");
+}
+
 function dailyLogDataAttributes(log) {
-  return `data-daily-log-entry data-category="${escapeAttribute(log.category)}" data-date-key="${log.dateKey}" data-date="${escapeAttribute(log.date)}" data-year="${log.dateKey.slice(0, 4)}" data-month="${log.dateKey.slice(4, 6)}" data-card-excerpt="${escapeAttribute(cardExcerptFromMarkdown(log.markdown))}" data-archive-excerpt="${escapeAttribute(excerptFromMarkdown(log.markdown))}" data-cover-image="${escapeAttribute(log.coverImage || "")}" data-page-count="${log.pageCount}" data-cover-width="${log.imageSizes?.[log.coverImage]?.width || ""}" data-cover-height="${log.imageSizes?.[log.coverImage]?.height || ""}"`;
+  return `data-daily-log-entry data-theme="${escapeAttribute(log.theme || "")}" data-category="${escapeAttribute(log.category)}" data-date-key="${log.dateKey}" data-date="${escapeAttribute(log.date)}" data-year="${log.dateKey.slice(0, 4)}" data-month="${log.dateKey.slice(4, 6)}" data-card-excerpt="${escapeAttribute(cardExcerptFromMarkdown(log.markdown))}" data-archive-excerpt="${escapeAttribute(archiveExcerpt(log))}" data-cover-image="${escapeAttribute(log.coverImage || "")}" data-page-count="${log.pageCount}" data-cover-width="${log.imageSizes?.[log.coverImage]?.width || ""}" data-cover-height="${log.imageSizes?.[log.coverImage]?.height || ""}"`;
 }
 
 function createDailyLogCard(log) {
@@ -250,6 +255,7 @@ function createDailyLogCard(log) {
     <div class="daily-log-body">
       <time class="daily-log-date" datetime="${log.date}">${formatDotDate(log.date)}</time>
       <p class="log-category">${escapeHtml(log.category)}</p>
+      ${log.theme ? `<p class="study-theme">${escapeHtml(log.theme)}</p>` : ""}
       <p class="daily-log-excerpt">${escapeHtml(cardExcerptFromMarkdown(log.markdown))}</p>
       <div class="daily-log-pages">${pageLabel}</div>
     </div>
@@ -261,7 +267,7 @@ function createDailyLogArchiveItem(log) {
   return `<article class="daily-log-archive-item" ${dailyLogDataAttributes(log)}>
   <a class="daily-log-archive-link" href="./daily/${log.dateKey}/" aria-label="${escapeHtml(formatJapaneseDate(log.date))}の学習記録を開く">
     <time class="daily-log-archive-date" datetime="${log.date}">${formatDotDate(log.date)}</time>
-    <span class="daily-log-archive-excerpt">${escapeHtml(excerptFromMarkdown(log.markdown))}</span>
+    <span class="daily-log-archive-excerpt">${escapeHtml(archiveExcerpt(log))}</span>
   </a>
 </article>`;
 }
@@ -300,7 +306,7 @@ function createCategoryIndex(logs) {
   const list = (category) => {
     const entries = grouped.get(category) || [];
     return entries.length
-      ? `<div class="category-list">${entries.map(({ log, pageName }) => `<a class="daily-log-archive-link" href="./daily/${log.dateKey}/${pageName}"><time class="daily-log-archive-date" datetime="${log.date}">${formatDotDate(log.date)}</time><span class="daily-log-archive-excerpt">${escapeHtml(excerptFromMarkdown(log.markdown))}</span></a>`).join("\n")}</div>`
+      ? `<div class="category-list">${entries.map(({ log, pageName }) => `<a class="daily-log-archive-link" href="./daily/${log.dateKey}/${pageName}"><time class="daily-log-archive-date" datetime="${log.date}">${formatDotDate(log.date)}</time><span class="daily-log-archive-excerpt">${escapeHtml(archiveExcerpt(log))}</span></a>`).join("\n")}</div>`
       : `<p class="category-empty">学習記録はまだありません。</p>`;
   };
   const chapter = (category, label) => `<details class="category-chapter" data-category-name="${escapeAttribute(category)}"><summary>${escapeHtml(label)}</summary>${list(category)}</details>`;
@@ -323,7 +329,7 @@ function homepageScript() {
 
   const applyData = (element, entry) => {
     element.dataset.dailyLogEntry = "";
-    for (const key of ["dateKey", "date", "year", "month", "category", "cardExcerpt", "archiveExcerpt", "coverImage", "pageCount", "coverWidth", "coverHeight"]) element.dataset[key] = entry[key];
+    for (const key of ["dateKey", "date", "year", "month", "category", "theme", "cardExcerpt", "archiveExcerpt", "coverImage", "pageCount", "coverWidth", "coverHeight"]) element.dataset[key] = entry[key];
   };
   const japaneseDate = (date) => {
     const [year, month, day] = date.split("-").map(Number);
@@ -370,7 +376,14 @@ function homepageScript() {
     const pages = document.createElement("div");
     pages.className = "daily-log-pages";
     pages.textContent = "写真 " + entry.pageCount + "枚";
-    body.append(time, category, excerpt, pages);
+    body.append(time, category);
+    if (entry.theme) {
+      const theme = document.createElement("p");
+      theme.className = "study-theme";
+      theme.textContent = entry.theme;
+      body.append(theme);
+    }
+    body.append(excerpt, pages);
     link.append(media, body);
     article.append(link);
     return article;
@@ -627,7 +640,7 @@ function createDailyPage(log, index, logs, categoryView) {
   const note = markdownSource
     ? `<section class="daily-markdown" aria-labelledby="daily-markdown-heading"><h2 class="daily-markdown-heading" id="daily-markdown-heading">${noteHeading}</h2><div class="daily-markdown-content">${renderStudyNote(markdownSource, 3, url)}</div></section>`
     : "";
-  const context = [category, log.material, log.scope].filter(Boolean).join("・");
+  const context = [category, log.theme, log.material, log.scope].filter(Boolean).join("・");
   const pageTitle = `${formatDotDate(log.date)} ${context}${categoryView ? "のカテゴリー別写真" : ""}｜電験三種・理論の学習記録｜${siteName}`;
   const description = `${formatJapaneseDate(log.date)}の電験三種・理論の学習記録。${context}。${categoryView ? `${category}のカテゴリー別写真${photos.length}枚。` : ""}${excerptFromMarkdown(log.markdown, 120) || `学習写真${photos.length}枚と、その日の学習内容を掲載しています。`}`;
   const canonical = `${siteUrl}/daily/${log.dateKey}/`;
@@ -636,7 +649,7 @@ function createDailyPage(log, index, logs, categoryView) {
     ? photos.map((image, imageIndex) => `<figure class="daily-sheet">
   <figcaption class="daily-sheet-label">写真 ${imageIndex + 1} / ${photos.length}枚</figcaption>
   <a class="daily-sheet-link" href="./images/${encodeURIComponent(image)}" target="_blank" rel="noopener" aria-label="${escapeHtml(formatJapaneseDate(log.date))} 写真${imageIndex + 1}を原寸で開く">
-    <img class="daily-sheet-image" src="./images/${encodeURIComponent(image)}" alt="${escapeAttribute(`${formatJapaneseDate(log.date)} ${category}${log.scope ? ` ${log.scope}` : ""}の学習ノート 写真${imageIndex + 1}`)}"${imageSizeAttributes(log, image)} loading="${imageIndex === 0 ? "eager" : "lazy"}" decoding="async">
+    <img class="daily-sheet-image" src="./images/${encodeURIComponent(image)}" alt="${escapeAttribute(`${formatJapaneseDate(log.date)} ${category}${log.theme ? ` ${log.theme}` : ""}${log.scope ? ` ${log.scope}` : ""}の学習資料 写真${imageIndex + 1}`)}"${imageSizeAttributes(log, image)} loading="${imageIndex === 0 ? "eager" : "lazy"}" decoding="async">
   </a>
 </figure>`).join("\n")
     : `<p class="daily-no-images">学習写真はありません。</p>`;
@@ -656,11 +669,12 @@ ${someCloudsLink()}
 <header><div class="header-inner"><div class="header-title">DENKEN STUDY LOG</div><div class="header-date">電験学習記録</div><div class="header-guide-wrap"><span class="header-guide-copy">クーモとまなぶ</span><img class="header-guide" src="../../images/kuumo/s1.png" alt="案内キャラクター クーモ" width="1254" height="1254" decoding="async"></div></div></header>
 <main class="record-main">
   <div class="page-actions"><a class="text-link" href="../../study-log.html">← 学習記録へ戻る</a>　<a class="text-link" href="../../">ゼロから電験 トップへ</a>${materialNavigation()}</div>
-  <div class="page-head"><div class="page-kicker">LEARNING LOG</div><h1>${formatDotDate(log.date)}</h1><p class="log-category">${escapeHtml(category)}</p></div>
+  <div class="page-head"><div class="page-kicker">LEARNING LOG</div><h1>${formatDotDate(log.date)}</h1><p class="log-category">${escapeHtml(category)}</p>${log.theme ? `<p class="study-theme">${escapeHtml(log.theme)}</p>` : ""}</div>
   <article class="daily-entry">
     <section class="daily-sheets" aria-label="${escapeHtml(formatJapaneseDate(log.date))}の学習写真">${images}</section>
     ${createStudyDetails(log)}
     ${note}
+    ${log.youtube ? `<section class="daily-markdown" aria-labelledby="youtube-heading"><h2 class="daily-markdown-heading" id="youtube-heading">関連するYouTube動画</h2><p><a class="text-link" href="${escapeAttribute(log.youtube)}" target="_blank" rel="noopener noreferrer">${escapeHtml(log.theme || "この日の学習")}の動画をYouTubeで見る</a></p></section>` : ""}
     ${navigation}
   </article>
 </main>
@@ -740,7 +754,7 @@ function writeRss(logs) {
 <description>${escapeHtml(defaultDescription)}</description><language>ja</language>
 <atom:link href="${siteUrl}/feed.xml" rel="self" type="application/rss+xml"/>
 ${modified ? `<lastBuildDate>${new Date(modified).toUTCString()}</lastBuildDate>` : ""}
-${sorted.map((log) => `<item><title>${escapeHtml(`${formatDotDate(log.date)} ${log.category}｜電験三種・理論の学習記録`)}</title><link>${siteUrl}/daily/${log.dateKey}/</link><guid isPermaLink="true">${siteUrl}/daily/${log.dateKey}/</guid><pubDate>${new Date(`${log.date}T00:00:00+09:00`).toUTCString()}</pubDate><description>${escapeHtml(excerptFromMarkdown(log.markdown) || `${formatJapaneseDate(log.date)}の${log.category}の学習記録。学習写真${log.pageCount}枚。`)}</description></item>`).join("\n")}
+${sorted.map((log) => `<item><title>${escapeHtml(`${formatDotDate(log.date)} ${[log.category, log.theme].filter(Boolean).join("・")}｜電験三種・理論の学習記録`)}</title><link>${siteUrl}/daily/${log.dateKey}/</link><guid isPermaLink="true">${siteUrl}/daily/${log.dateKey}/</guid><pubDate>${new Date(`${log.date}T00:00:00+09:00`).toUTCString()}</pubDate><description>${escapeHtml(excerptFromMarkdown(log.markdown) || `${formatJapaneseDate(log.date)}の${log.category}の学習記録。学習写真${log.pageCount}枚。`)}</description></item>`).join("\n")}
 </channel></rss>\n`;
   fs.writeFileSync(path.join(publicDir, "feed.xml"), xml, "utf8");
 }
