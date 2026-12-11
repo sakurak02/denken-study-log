@@ -1,7 +1,7 @@
 // Landing page stays separate from record generation. Future Denken-only shop
 // pages can be added here; no shop link or product data is published today.
 function createLandingPage({ documentHead, siteUrl, materialLinks = "" }) {
-  const description = '数学の学びを生かし、物理への理解も深めたい。そんな思いから、電験三種の「理論」に絞って学習し、教材づくりにも挑戦することにしました。';
+  const description = '数学の学びを生かし、物理への理解も深めたい。そんな思いから、電験三種の学習を始め、教材づくりにも挑戦することにしました。';
   return `<!doctype html>
 <html lang="ja">
 <head>
@@ -17,8 +17,9 @@ ${documentHead({title: 'ゼロから電験｜電験三種・理論を基礎か�
 <main class="home-main" id="main">
   <p class="introduction">${description}</p>
   <div class="physics-update">
-    <p>現在、電験三種の理論を学ぶための基礎として、高校物理の電磁気分野を学習中です。</p>
-    <p><a href="https://sakurak02.github.io/physics-study-log/study-log.html">物理の学習記録はこちら</a></p>
+    <p>YouTubeではAIと一緒に電験の基礎から学び、このサイトでは、学習内容のまとめや疑問点の図解・補足解説、問題演習の記録などを残しています。</p>
+    <p>資格取得に必要な知識だけでなく、電気の原理や仕組みも少しずつ理解していきたいと思っています。</p>
+    <p><a href="https://www.youtube.com/@zero-denken">▼ YouTube「ゼロから電験」</a></p>
   </div>
   <nav class="entrances" aria-label="電験の学習記録">
     <a class="entrance" href="./study-log.html">
