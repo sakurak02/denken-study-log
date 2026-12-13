@@ -25,7 +25,7 @@ ${documentHead({title: 'ゼロから電験｜電験三種・理論を基礎か�
     <a class="entrance" href="./study-log.html">
       <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 12c-5-4-12-5-20-3v29c8-2 15-1 20 3 5-4 12-5 20-3V9c-8-2-15-1-20 3v29"/><path d="M10 16c3-.4 6 0 8 1m-8 6c3-.4 6 0 8 1m12-7c2-1 5-1.4 8-1m-8 8c2-1 5-1.4 8-1"/></svg>
       <h2>学習記録</h2>
-      <p>日々の学びを、写真とコメントで。</p>
+      <p>日々の学びを、図解とコメントで。</p>
     </a>
   </nav>
   ${materialLinks ? `<p>${materialLinks}</p>` : ""}
